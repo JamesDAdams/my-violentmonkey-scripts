@@ -49,6 +49,13 @@
           <span class="nav-desc" data-i18n="region.navDesc">Steam store</span>
         </span>
       </button>
+      <button type="button" class="nav-item" data-panel="leboncoin-transactions" aria-current="false">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z M7 4.6h10a2.4 2.4 0 0 1 2.4 2.4v10a2.4 2.4 0 0 1-2.4 2.4H7a2.4 2.4 0 0 1-2.4-2.4V7A2.4 2.4 0 0 1 7 4.6z M19.4 11.2h-5.1a1.5 1.5 0 0 0-1.5 1.5v6.7z"/></svg></span>
+        <span class="nav-text">
+          <span class="nav-name" data-i18n="lbc.navName">Purchases → JSON</span>
+          <span class="nav-desc" data-i18n="lbc.navDesc">Leboncoin</span>
+        </span>
+      </button>
     </nav>
 
     <div class="sidebar-foot">
@@ -165,6 +172,42 @@
       </div>
     </article>
 
+    <article class="panel" id="panel-leboncoin-transactions" aria-labelledby="lbc-title" hidden>
+      <div class="shots">
+        <img class="shot" src="assets/leboncoin-transactions.png" width="1100" height="720" data-i18n-alt="lbc.alt" alt="Illustration of the Leboncoin completed purchases page with the export button">
+      </div>
+      <div class="panel-body">
+        <div class="panel-head">
+          <h2 id="lbc-title">Leboncoin — <span data-i18n="lbc.name">Completed purchases → JSON</span></h2>
+          <span class="tag">Leboncoin</span>
+        </div>
+
+        <p class="lead" data-i18n="lbc.desc">On your Leboncoin purchase history, one click loads the whole list and copies the completed purchases as JSON — ready for a spreadsheet or a script.</p>
+
+        <ul class="feats">
+          <li data-i18n="lbc.f1">Scrolls to the bottom and clicks “See more” until the list stops growing, so every transaction is loaded.</li>
+          <li data-i18n="lbc.f2">Keeps only the rows tagged “Terminée” and copies title, price, date, image and URL as JSON.</li>
+          <li data-i18n="lbc.f3">Runs entirely in the page: no server, no account, nothing leaves your browser.</li>
+        </ul>
+
+        <div class="actions">
+          <a class="btn" id="install-lbc"
+             href="https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/leboncoin-transactions/leboncoin-transactions.user.js"
+             data-i18n="install">Install</a>
+          <a class="btn ghost"
+             href="https://github.com/JamesDAdams/my-violentmonkey-scripts/tree/main/leboncoin-transactions"
+             data-i18n="details">Details</a>
+        </div>
+
+        <p class="meta">
+          <span class="dot" aria-hidden="true"></span>
+          <span data-i18n="lbc.meta">Logged-in purchase history</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="version" data-version-src="https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/leboncoin-transactions/leboncoin-transactions.user.js">v1.2</span>
+        </p>
+      </div>
+    </article>
+
     <section class="help">
       <h2 data-i18n="help.title">No userscript manager yet?</h2>
       <p data-i18n="help.text">The Install button opens the script file. Violentmonkey or Tampermonkey catches it and offers to install — without one, the browser simply displays the code.</p>
@@ -174,7 +217,7 @@
   </main>
 
 </div>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 <script>
   // Filet de sécurité : si app.js vient d'un cache trop ancien, on recharge une copie fraîche.
   addEventListener('load', function () {
