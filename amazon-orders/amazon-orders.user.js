@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Amazon — Delivered orders → JSON
+// @name         Amazon — Order history → JSON
 // @namespace    http://tampermonkey.net/
-// @version      1.0
-// @description  Loads every page of your Amazon order history, keeps the delivered orders, and copies them to the clipboard as JSON.
+// @version      1.1
+// @description  Loads every year and page of your Amazon order history and copies every order to the clipboard as JSON.
 // @icon         https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/amazon-orders/icon.png
 // @match        https://www.amazon.fr/gp/css/order-history*
 // @match        https://www.amazon.fr/gp/your-account/order-history*
@@ -23,9 +23,10 @@
     const TEXT = {
         fr: {
             ready: '📦 Charger & copier les commandes',
-            loading: (year, page, count) => `⏳ ${year} · page ${page} · ${count} livrée${count > 1 ? 's' : ''}`,
+            loading: (year, page, count) => `⏳ ${year} · page ${page} · ${count} commandes`,
             copied: n => n === 1 ? '✅ 1 commande copiée !' : `✅ ${n} commandes copiées !`,
-            none: 'Aucune commande livrée trouvée.',
+            none: 'Aucune commande trouvée.',
+            current: 'vue actuelle',
             failed: 'Copie impossible : le presse-papier est bloqué.',
             login: 'Session Amazon expirée : reconnectez-vous puis réessayez.',
             captcha: 'Amazon demande une vérification : ouvrez la page, validez le captcha puis réessayez.',
@@ -34,9 +35,10 @@
         },
         en: {
             ready: '📦 Load & copy orders',
-            loading: (year, page, count) => `⏳ ${year} · page ${page} · ${count} delivered`,
+            loading: (year, page, count) => `⏳ ${year} · page ${page} · ${count} orders`,
             copied: n => n === 1 ? '✅ 1 order copied!' : `✅ ${n} orders copied!`,
-            none: 'No delivered order found.',
+            none: 'No order found.',
+            current: 'current view',
             failed: 'Copy failed: the clipboard is blocked.',
             login: 'Amazon session expired: sign in again and retry.',
             captcha: 'Amazon asks for a check: open the page, pass the captcha, then retry.',
@@ -62,7 +64,7 @@
     const COLOURS = { ready: '#ff9900', hover: '#e88a00', busy: '#6c757d', ok: '#198754', ink: '#111111', light: '#ffffff' };
     const DELAY = 700;          // pause entre deux pages, pour ne pas marteler Amazon
     const MAX_PAGES = 60;       // 10 commandes par page, garde-fou
-    const MAX_YEARS = 15;
+    const MAX_YEARS = 30;
 
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -82,8 +84,8 @@
     btn.type = 'button';
     btn.textContent = TEXT.ready;
     btn.title = LANG === 'fr'
-        ? 'Charge tout l’historique et copie les commandes livrées en JSON'
-        : 'Loads the whole order history and copies the delivered orders as JSON';
+        ? 'Charge tout l’historique et copie toutes les commandes en JSON'
+        : 'Loads the whole order history and copies every order as JSON';
     Object.assign(btn.style, {
         position: 'fixed',
         bottom: '20px',
@@ -231,14 +233,26 @@
         return valueEl ? clean(valueEl.textContent) || null : null;
     }
 
+    function statusInfo(text) {
+        const delivered = deliveredMatch(text);
+        return {
+            livre: !!delivered,
+            statut: delivered ? statusLabel(delivered.word) : (clean(text) || null),
+            date: delivered ? deliveryDate(text, delivered.start, delivered.word) : null,
+            texte: clean(text) || null
+        };
+    }
+
     function extractOrder(card) {
         const cardText = clean(card.textContent);
         const idMatch = cardText.match(ORDER_ID_RE);
         if (!idMatch) return null;   // publicité ou bloc sans commande
 
         const numero = idMatch[1];
-        const dateCommande = headerValue(card, ['commande passée', 'date de la commande', 'order placed', 'order date', 'date'])
-            || firstHeaderValue(card);
+        const dateCommande = headerValue(card, [
+            'commande passée', 'commande effectuée', 'date de la commande',
+            'order placed', 'order date', 'date'
+        ]) || firstHeaderValue(card);
         const total = headerValue(card, ['total']) || clean(
             (card.querySelector('.yohtmlc-order-total .value, .yohtmlc-order-total .a-size-base') || {}).textContent
         ) || null;
@@ -249,37 +263,13 @@
         if (boxes.length) {
             for (const box of boxes) {
                 const text = statusText(box);
-                const delivered = deliveredMatch(text);
-                if (!delivered) continue;
-
                 let articles = extractItems(box);
                 if (!articles.length && boxes.length === 1) articles = extractItems(card);
-                if (!articles.length) continue;
-
-                livraisons.push({
-                    statut: statusLabel(delivered.word),
-                    date: deliveryDate(text, delivered.start, delivered.word),
-                    texte: text || null,
-                    articles
-                });
+                livraisons.push({ ...statusInfo(text), articles });
             }
         } else {
-            const text = statusText(card);
-            const delivered = deliveredMatch(text);
-            if (delivered) {
-                const articles = extractItems(card);
-                if (articles.length) {
-                    livraisons.push({
-                        statut: statusLabel(delivered.word),
-                        date: deliveryDate(text, delivered.start, delivered.word),
-                        texte: text || null,
-                        articles
-                    });
-                }
-            }
+            livraisons.push({ ...statusInfo(statusText(card)), articles: extractItems(card) });
         }
-
-        if (!livraisons.length) return null;
 
         const articles = [];
         const seen = new Set();
@@ -301,7 +291,8 @@
             numero_commande: numero,
             date_commande: dateCommande,
             total,
-            statut: livraisons[0].statut,
+            statut: (livraisons.find(livraison => livraison.statut) || {}).statut || null,
+            livre: livraisons.length > 0 && livraisons.every(livraison => livraison.livre),
             livraisons,
             articles,
             url
@@ -317,30 +308,68 @@
         return link ? abs(link.getAttribute('href')) : null;
     }
 
-    function availableYears(doc) {
-        const years = new Set();
-        const take = value => {
-            const match = String(value || '').match(/(20\d{2})/);
-            if (match) years.add(match[1]);
+    function availableYearFilters(doc) {
+        const filters = new Map();
+        const remember = (year, filter) => {
+            if (!year || !filter) return;
+            const value = Number(year);
+            if (value < 2006 || value > new Date().getFullYear() + 1) return;
+            if (!filters.has(value)) filters.set(value, filter);
+        };
+        const take = (value, text) => {
+            const raw = String(value || '').trim();
+            const label = String(text || '').trim();
+            const yearMatch = raw.match(/(?:19|20)\d{2}/) || label.match(/(?:19|20)\d{2}/);
+            if (!yearMatch) return;
+            const year = yearMatch[0];
+            remember(year, /year-/.test(raw) ? raw : `year-${year}`);
         };
 
-        take(new URL(location.href).searchParams.get('timeFilter'));
-        doc.querySelectorAll('select[name="timeFilter"] option, #time-filter option, #orderFilter option, select[name="orderFilter"] option')
-            .forEach(option => take(option.value || option.textContent));
-        doc.querySelectorAll('a[href*="timeFilter=year-"]')
-            .forEach(link => take(link.getAttribute('href')));
-        doc.querySelectorAll('[data-value*="year-"]')
-            .forEach(el => take(el.getAttribute('data-value')));
+        const current = new URL(location.href).searchParams.get('timeFilter');
+        if (current) take(current, '');
 
-        return Array.from(years).sort((a, b) => Number(b) - Number(a)).slice(0, MAX_YEARS);
+        doc.querySelectorAll('select[name="timeFilter"] option, #time-filter option, #orderFilter option, select[name="orderFilter"] option')
+            .forEach(option => take(option.value, option.textContent));
+
+        doc.querySelectorAll('a[href*="timeFilter"]').forEach(link => {
+            const href = link.getAttribute('href') || '';
+            const match = href.match(/[?&]timeFilter=([^&]+)/);
+            if (match) take(decodeURIComponent(match[1]), link.textContent);
+            else take(href, link.textContent);
+        });
+
+        doc.querySelectorAll('[data-value]').forEach(el => {
+            const value = el.getAttribute('data-value') || '';
+            if (/(?:19|20)\d{2}/.test(value) || /year-/.test(value)) take(value, el.textContent);
+        });
+
+        doc.querySelectorAll('option').forEach(option => {
+            const text = clean(option.textContent);
+            if (/^(?:en\s+)?(?:19|20)\d{2}$/i.test(text)) take(option.value, text);
+        });
+
+        return Array.from(filters.entries())
+            .map(([year, filter]) => ({ year: String(year), filter }))
+            .sort((a, b) => Number(b.year) - Number(a.year))
+            .slice(0, MAX_YEARS);
     }
 
-    function buildYearUrl(year) {
+    function fallbackYearFilters() {
+        const current = new Date().getFullYear();
+        const oldest = Math.max(2006, current - MAX_YEARS + 1);
+        const list = [];
+        for (let year = current; year >= oldest; year--) {
+            list.push({ year: String(year), filter: `year-${year}` });
+        }
+        return list;
+    }
+
+    function buildYearUrl(filter) {
         const url = new URL(location.href);
         url.hash = '';
         url.searchParams.delete('disableCsd');
         url.searchParams.delete('startIndex');
-        url.searchParams.set('timeFilter', 'year-' + year);
+        url.searchParams.set('timeFilter', filter);
         return url.toString();
     }
 
@@ -397,17 +426,19 @@
     }
 
     async function collectAll(out, seen) {
-        const years = availableYears(document);
-        if (years.length) {
-            for (let index = 0; index < years.length; index++) {
-                const year = years[index];
-                if (index > 0) await sleep(DELAY);
-                paint(TEXT.loading(year, 1, out.length), COLOURS.busy, COLOURS.light);
-                const doc = await fetchDocument(buildYearUrl(year));
-                await collectDocument(doc, out, seen, year);
-            }
-        } else {
-            await collectDocument(document, out, seen, '…');
+        // Toujours lire la vue affichée, même filtrée, avant de parcourir les années.
+        await collectDocument(document, out, seen, TEXT.current);
+
+        // Les années listées par le filtre ; 2006 → aujourd'hui s'il n'est pas lisible.
+        const years = availableYearFilters(document);
+        const list = years.length ? years : fallbackYearFilters();
+
+        for (let index = 0; index < list.length; index++) {
+            const { year, filter } = list[index];
+            if (index > 0) await sleep(DELAY);
+            paint(TEXT.loading(year, 1, out.length), COLOURS.busy, COLOURS.light);
+            const doc = await fetchDocument(buildYearUrl(filter));
+            await collectDocument(doc, out, seen, year);
         }
     }
 

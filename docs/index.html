@@ -221,15 +221,15 @@
       </div>
       <div class="panel-body">
         <div class="panel-head">
-          <h2 id="amz-title">Amazon — <span data-i18n="amz.name">Delivered orders → JSON</span></h2>
+          <h2 id="amz-title">Amazon — <span data-i18n="amz.name">Order history → JSON</span></h2>
           <span class="tag">Amazon</span>
         </div>
 
-        <p class="lead" data-i18n="amz.desc">On your Amazon order history, one click walks every year and every page, keeps the delivered orders, and copies them as JSON — ready for a spreadsheet or a script.</p>
+        <p class="lead" data-i18n="amz.desc">On your Amazon order history, one click walks every year and every page and copies every order as JSON — delivered, in progress or cancelled.</p>
 
         <ul class="feats">
-          <li data-i18n="amz.f1">Reads the year filter and follows pagination, so the whole order history is covered, not just the visible page.</li>
-          <li data-i18n="amz.f2">Keeps the shipments tagged “Livré” / “Remis” / “Retiré” / “Arrivé” (or “Delivered” / “Arrived” / “Collected”); split orders keep only the delivered shipments.</li>
+          <li data-i18n="amz.f1">Reads the current view and the year filter, follows pagination, and falls back to 2006 → now if the filter cannot be read.</li>
+          <li data-i18n="amz.f2">Exports every order, not only delivered ones; each order keeps its shipment statuses and a livre flag.</li>
           <li data-i18n="amz.f3">Runs in your own session: same-origin Amazon pages only, no server, nothing stored.</li>
         </ul>
 
@@ -246,7 +246,7 @@
           <span class="dot" aria-hidden="true"></span>
           <span data-i18n="amz.meta">Logged-in order history</span>
           <span class="sep" aria-hidden="true">·</span>
-          <span class="version" data-version-src="https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/amazon-orders/amazon-orders.user.js">v1.0</span>
+          <span class="version" data-version-src="https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/amazon-orders/amazon-orders.user.js">v1.1</span>
         </p>
       </div>
     </article>
@@ -260,7 +260,7 @@
   </main>
 
 </div>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script>
   // Filet de sécurité : si app.js vient d'un cache trop ancien, on recharge une copie fraîche.
   addEventListener('load', function () {
