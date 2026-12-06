@@ -140,6 +140,8 @@ Per-script README:
   `docs/assets/` for the site: GitHub Pages only serves `docs/`, so a
   `../<script>/…` path would 404.
 - Give them a descriptive English `alt`.
+- Before committing, apply section 9: no name, email, address, order number,
+  avatar or other personal detail in the image.
 
 ## 8. Verification before pushing
 
@@ -151,3 +153,25 @@ Per-script README:
 - After `git push`, wait for the Pages build
   (`gh api repos/JamesDAdams/my-violentmonkey-scripts/pages/builds/latest`)
   and for the raw CDN (`max-age=300`) before announcing a new version.
+
+## 9. No personal data — ever
+
+- **Never commit personal data.** No real name, email, postal address, phone
+  number, account or order number, customer/recipient name, avatar or profile
+  picture — not in a userscript, a README, an example, a test fixture, a
+  screenshot, a commit message or a commit diff.
+- **Screenshots are the main risk.** Capture on a neutral/demo account, or
+  anonymise before capture: replace the account name with a neutral label
+  (“Compte démo” / “Demo account”), and mask addresses, emails, order numbers
+  and avatars. If a capture cannot be anonymised, do not add it.
+- **Every example uses fictional data**: `Jean Dupont`, `demo@example.com`,
+  `000-0000000-0000000`, never real values.
+- **Inspect before `git add`**: check each new image and `grep` the text files
+  for names, emails, phone numbers and order IDs. A personal detail in a
+  screenshot is a blocker, not a detail.
+- This rule overrides section 7: **a missing screenshot is better than a
+  leak.** A commit message describes the change, never the person or the
+  account it was tested on.
+- If personal data reaches a commit, treat it as an incident: remove it,
+  rewrite the commit, force-push, and ask GitHub Support to purge the
+  unreachable objects and cached views.
