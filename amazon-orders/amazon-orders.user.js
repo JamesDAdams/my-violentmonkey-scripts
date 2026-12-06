@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amazon — Order history → JSON
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  Loads every year and page of your Amazon order history and copies every order to the clipboard as JSON.
 // @icon         https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/amazon-orders/icon.png
 // @match        https://www.amazon.fr/gp/css/order-history*
@@ -27,6 +27,8 @@
             copied: n => n === 1 ? '✅ 1 commande copiée !' : `✅ ${n} commandes copiées !`,
             none: 'Aucune commande trouvée.',
             current: 'vue actuelle',
+            copiedStopped: n => n === 1 ? '⏹ 1 commande copiée (arrêt manuel)' : `⏹ ${n} commandes copiées (arrêt manuel)`,
+            stoppedEmpty: 'Arrêté : aucune commande collectée.',
             failed: 'Copie impossible : le presse-papier est bloqué.',
             login: 'Session Amazon expirée : reconnectez-vous puis réessayez.',
             captcha: 'Amazon demande une vérification : ouvrez la page, validez le captcha puis réessayez.',
@@ -39,6 +41,8 @@
             copied: n => n === 1 ? '✅ 1 order copied!' : `✅ ${n} orders copied!`,
             none: 'No order found.',
             current: 'current view',
+            copiedStopped: n => n === 1 ? '⏹ 1 order copied (stopped)' : `⏹ ${n} orders copied (stopped)`,
+            stoppedEmpty: 'Stopped: no order collected.',
             failed: 'Copy failed: the clipboard is blocked.',
             login: 'Amazon session expired: sign in again and retry.',
             captcha: 'Amazon asks for a check: open the page, pass the captcha, then retry.',
@@ -103,6 +107,81 @@
         transition: 'background-color 0.2s ease'
     });
     document.body.appendChild(btn);
+
+    let stopped = false;
+    let hideTimer = null;
+
+    const panel = document.createElement('div');
+    Object.assign(panel.style, {
+        position: 'fixed',
+        right: '20px',
+        bottom: '76px',
+        zIndex: '9999',
+        width: '260px',
+        padding: '10px 12px',
+        background: '#131921',
+        color: '#ffffff',
+        border: '1px solid #37475a',
+        borderRadius: '8px',
+        boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
+        font: '12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif',
+        display: 'none'
+    });
+    const panelTitle = document.createElement('div');
+    panelTitle.textContent = LANG === 'fr' ? 'Export Amazon — arrière-plan' : 'Amazon export — background';
+    Object.assign(panelTitle.style, { fontWeight: '700', color: '#ff9900', marginBottom: '4px' });
+    const panelCount = document.createElement('div');
+    Object.assign(panelCount.style, { fontWeight: '700', fontSize: '13px' });
+    const panelLine = document.createElement('div');
+    Object.assign(panelLine.style, { color: '#c9d1d9', marginTop: '2px' });
+    const panelCards = document.createElement('div');
+    Object.assign(panelCards.style, { color: '#8b949e', marginTop: '2px', fontSize: '11px' });
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.textContent = LANG === 'fr' ? 'Arrêter' : 'Stop';
+    Object.assign(stopBtn.style, {
+        marginTop: '8px', padding: '4px 8px', border: '1px solid #6e7681',
+        borderRadius: '6px', background: 'transparent', color: '#ffffff',
+        fontSize: '11px', cursor: 'pointer'
+    });
+    stopBtn.addEventListener('click', () => {
+        stopped = true;
+        stopBtn.disabled = true;
+        stopBtn.textContent = LANG === 'fr' ? 'Arrêt…' : 'Stopping…';
+    });
+    panel.append(panelTitle, panelCount, panelLine, panelCards, stopBtn);
+    document.body.appendChild(panel);
+
+    const showPanel = () => {
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+        panel.style.display = 'block';
+        stopBtn.style.display = '';
+        stopBtn.disabled = false;
+        stopBtn.textContent = LANG === 'fr' ? 'Arrêter' : 'Stop';
+    };
+
+    const updatePanel = (year, page, count, cards) => {
+        panelCount.textContent = LANG === 'fr'
+            ? `${count} commande${count > 1 ? 's' : ''} collectée${count > 1 ? 's' : ''}`
+            : `${count} order${count === 1 ? '' : 's'} collected`;
+        panelLine.textContent = year
+            ? `${year} · page ${page}`
+            : (LANG === 'fr' ? 'Lecture de la vue affichée…' : 'Reading the current view…');
+        panelCards.textContent = cards == null
+            ? ''
+            : LANG === 'fr'
+                ? `${cards} carte${cards > 1 ? 's' : ''} sur cette page`
+                : `${cards} card${cards === 1 ? '' : 's'} on this page`;
+    };
+
+    const finishPanel = message => {
+        panelCount.textContent = message;
+        panelLine.textContent = '';
+        panelCards.textContent = '';
+        stopBtn.style.display = 'none';
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => { panel.style.display = 'none'; }, 8000);
+    };
 
     const paint = (label, background, colour) => {
         btn.textContent = label;
@@ -406,8 +485,9 @@
         let current = doc;
         let next = nextPageUrl(current);
 
-        while (page <= MAX_PAGES) {
-            for (const card of orderCards(current)) {
+        while (page <= MAX_PAGES && !stopped) {
+            const cards = orderCards(current);
+            for (const card of cards) {
                 const order = extractOrder(card);
                 if (order && !seen.has(order.numero_commande)) {
                     seen.add(order.numero_commande);
@@ -416,9 +496,11 @@
             }
 
             paint(TEXT.loading(label, page, out.length), COLOURS.busy, COLOURS.light);
-            if (!next) break;
+            updatePanel(label === TEXT.current ? null : label, page, out.length, cards.length);
+            if (!next || stopped) break;
 
             await sleep(DELAY);
+            if (stopped) break;
             current = await fetchDocument(next);
             next = nextPageUrl(current);
             page++;
@@ -434,9 +516,12 @@
         const list = years.length ? years : fallbackYearFilters();
 
         for (let index = 0; index < list.length; index++) {
+            if (stopped) break;
             const { year, filter } = list[index];
             if (index > 0) await sleep(DELAY);
+            if (stopped) break;
             paint(TEXT.loading(year, 1, out.length), COLOURS.busy, COLOURS.light);
+            updatePanel(year, 1, out.length, null);
             const doc = await fetchDocument(buildYearUrl(filter));
             await collectDocument(doc, out, seen, year);
         }
@@ -464,6 +549,8 @@
         if (btn.disabled) return;
         btn.disabled = true;
         btn.style.cursor = 'wait';
+        stopped = false;
+        showPanel();
 
         try {
             const orders = [];
@@ -473,24 +560,32 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
 
             if (!orders.length) {
-                alert(TEXT.none);
+                const message = stopped ? TEXT.stoppedEmpty : TEXT.none;
+                finishPanel(message);
+                alert(message);
                 return;
             }
 
             const copied = await copyToClipboard(JSON.stringify(orders, null, 2));
             if (!copied) {
+                finishPanel(TEXT.failed);
                 alert(TEXT.failed);
                 return;
             }
 
-            paint(TEXT.copied(orders.length), COLOURS.ok, COLOURS.light);
+            const label = stopped ? TEXT.copiedStopped(orders.length) : TEXT.copied(orders.length);
+            paint(label, COLOURS.ok, COLOURS.light);
+            finishPanel(label);
             await sleep(3000);
         } catch (e) {
-            if (e.code === 'LOGIN') alert(TEXT.login);
-            else if (e.code === 'CAPTCHA') alert(TEXT.captcha);
-            else if (e.status) alert(TEXT.http(e.status));
-            else alert(TEXT.error);
+            let message = TEXT.error;
+            if (e.code === 'LOGIN') message = TEXT.login;
+            else if (e.code === 'CAPTCHA') message = TEXT.captcha;
+            else if (e.status) message = TEXT.http(e.status);
+            finishPanel(message);
+            alert(message);
         } finally {
+            stopped = false;
             btn.disabled = false;
             btn.style.cursor = 'pointer';
             paint(TEXT.ready, COLOURS.ready, COLOURS.ink);

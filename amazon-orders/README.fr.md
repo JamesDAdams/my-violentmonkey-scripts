@@ -18,7 +18,7 @@ Un bouton sur l'historique de vos commandes Amazon : il parcourt toutes les ann�
 2. **Exporte toutes les commandes.** Aucun filtre de statut : livrées, en cours, annulées, retournées et numériques sont toutes conservées. Chaque commande garde les statuts de ses expéditions et un indicateur `livre`, vrai seulement si toutes les expéditions sont livrées.
 3. **Copie le JSON.** Écrit un tableau dans le presse-papier et affiche le nombre de commandes copiées dans le bouton.
 
-Le bouton reste en bas à droite et affiche l'année, la page et le nombre de commandes pendant le chargement. Chaque page est récupérée avec votre session Amazon (`credentials: 'include'`) et `disableCsd=true`.
+Le bouton reste en bas à droite et affiche l'année, la page et le nombre de commandes pendant le chargement. Un panneau au-dessus indique les commandes collectées, l'année/page, le nombre de cartes lues sur la page et un bouton **Arrêter**. La page ne défile pas : les pages sont récupérées en arrière-plan (`fetch`), donc votre position et votre filtre ne bougent pas. Chaque page est récupérée avec votre session Amazon (`credentials: 'include'`) et `disableCsd=true`.
 
 ## Sortie
 

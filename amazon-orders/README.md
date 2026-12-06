@@ -18,7 +18,7 @@ One button on your Amazon order history: it walks every year and every page and 
 2. **Exports every order.** No status filter: delivered, in progress, cancelled, returned and digital orders are all kept. Each order keeps its shipment statuses and a `livre` flag, true only when every shipment is delivered.
 3. **Copies JSON.** Writes an array to the clipboard and shows the number of orders copied in the button.
 
-The button stays in the bottom-right corner and shows the year, page and number of orders while it loads. Each page is fetched with your Amazon session (`credentials: 'include'`) and `disableCsd=true`.
+The button stays in the bottom-right corner and shows the year, page and number of orders while it loads. A panel above it shows the orders collected, the current year/page, the number of cards read on the page and a **Stop** button. The page itself does not scroll: pages are fetched in the background (`fetch`), so your position and filter stay put. Each page is fetched with your Amazon session (`credentials: 'include'`) and `disableCsd=true`.
 
 ## Output
 
