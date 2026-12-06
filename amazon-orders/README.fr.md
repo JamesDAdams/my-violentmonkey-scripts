@@ -4,6 +4,10 @@
 
 Un bouton sur l'historique de vos commandes Amazon : il parcourt toutes les années et toutes les pages, ne garde que les commandes dont l'expédition est marquée livrée et les copie dans le presse-papier au format JSON.
 
+![Illustration de la page Vos commandes d'Amazon avec le bouton d'export](screenshots/orders.png)
+
+*Illustration : les commandes de l'exemple sont fictives.*
+
 ## Installation
 
 [<img src="https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/assets/install-fr.svg" width="96" height="28" alt="Installer Amazon — Commandes livrées → JSON">](https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/amazon-orders/amazon-orders.user.js)

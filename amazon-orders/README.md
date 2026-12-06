@@ -4,6 +4,10 @@
 
 One button on your Amazon order history: it walks every year and every page, keeps the orders whose shipment is marked delivered, and copies them to the clipboard as JSON.
 
+![Illustration of the Amazon order history page with the export button](screenshots/orders.png)
+
+*Illustration: the sample orders are fictional.*
+
 ## Install
 
 [<img src="https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/assets/install-en.svg" width="96" height="28" alt="Install Amazon — Delivered orders → JSON">](https://raw.githubusercontent.com/JamesDAdams/my-violentmonkey-scripts/main/amazon-orders/amazon-orders.user.js)
